@@ -1,4 +1,4 @@
-# LogSage AI — Intelligent Incident Investigation Assistant
+# LogSage AI - Intelligent Incident Investigation Assistant
 
 ![Status](https://img.shields.io/badge/Status-In%20Development-orange)
 ![Language](https://img.shields.io/badge/Language-Python-blue)
