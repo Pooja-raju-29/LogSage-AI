@@ -1,45 +1,46 @@
+
 # LogSage AI - Intelligent Incident Investigation Assistant
 
 ![Status](https://img.shields.io/badge/Status-In%20Development-orange)
 ![Language](https://img.shields.io/badge/Language-Python-blue)
 ![Domain](https://img.shields.io/badge/Domain-AI%20%26%20ML-green)
+![Phase 1](https://img.shields.io/badge/Phase%201-Completed-brightgreen)
+![Phase 2](https://img.shields.io/badge/Phase%202-Completed-brightgreen)
 
 ## Project Overview
 
-LogSage AI is an end-to-end AI-powered incident investigation
-assistant designed to identify potential anomalies in system
-logs and support automated incident investigation.
+LogSage AI is an AI-powered incident investigation assistant being developed to identify potential anomalies in system logs and support automated incident investigation.
 
-The project aims to combine Machine Learning, Generative AI,
-and Agentic AI to assist engineers in understanding system
-failures, investigating potential root causes, and generating
-actionable troubleshooting recommendations.
+The project combines Machine Learning with planned Generative AI and Agentic AI capabilities to assist engineers in understanding system failures, investigating potential root causes, and generating actionable troubleshooting recommendations.
 
 > Project Status: Actively under development.
-> Source code will be published incrementally.
+>
+> Phase 1 (Machine Learning) and Phase 2 (Model Integration) are completed.
+>
+> Next milestone: Generative AI and Agentic AI integration.
 
 ## Problem Statement
 
-Modern cloud and distributed systems generate large volumes
-of logs. Manually analysing these logs to identify failures
-and investigate incidents can be time-consuming.
+Modern cloud and distributed systems generate large volumes of logs. Manually analysing these logs to identify failures and investigate incidents can be time-consuming.
 
-LogSage AI aims to reduce manual investigation efforts
-by combining automated anomaly detection with intelligent
-incident investigation.
+LogSage AI aims to reduce manual investigation efforts by combining ML-based anomaly screening with intelligent incident investigation.
 
 ## Project Objectives
 
-- Detect potential anomalies in system logs.
+- Identify potentially suspicious system logs.
 - Handle highly imbalanced log datasets.
+- Build a reusable machine learning inference pipeline.
+- Support single-log and batch predictions.
 - Identify relevant evidence for incident investigation.
 - Generate context-aware explanations using LLMs.
 - Build an agentic investigation workflow.
 - Develop a modular and reproducible AI system.
 
-## Proposed System Architecture
+## System Architecture
 
-    OpenStack System Logs
+### Implemented Pipeline
+
+    OpenStack Raw Logs
             |
             v
     Log Parsing and Data Preparation
@@ -48,34 +49,59 @@ incident investigation.
     Feature Engineering
             |
             v
-    ML-based Anomaly Detection
+    Model Training and Evaluation
+            |
+            v
+    Random Forest Model + One-Hot Encoder
+            |
+            v
+    Model Serialization (Joblib)
+            |
+            v
+    Inference Preprocessing
+            |
+            v
+    Single / Batch Prediction
+            |
+            v
+    Suspicious Log Identification
+            |
+            v
+    Prediction Results and CSV Export
+
+### Planned Investigation Pipeline
+
+    Suspicious Logs
             |
             v
     Evidence Collection
             |
             v
-    LangChain + LLM Integration
+    Google Gemini + LangChain
             |
             v
     LangGraph Investigation Workflow
             |
             v
-    Potential Root Cause and Recommendations
+    Potential Root Causes and Recommendations
             |
             v
-    API and User Interface
+    FastAPI and User Interface
 
 ## Technology Stack
 
 ### Currently Used
 
-- Python
-- Pandas
-- NumPy
-- Scikit-learn
-- Matplotlib
-- UV
-- Git and GitHub
+| Technology | Purpose |
+|---|---|
+| Python | Core development |
+| Pandas | Data processing and transformation |
+| NumPy | Numerical operations |
+| Scikit-learn | Machine learning and preprocessing |
+| Matplotlib | Exploratory data analysis |
+| Joblib | Model and encoder serialization |
+| uv | Dependency and environment management |
+| Git and GitHub | Version control |
 
 ### Planned Integration
 
@@ -93,154 +119,379 @@ The project uses the OpenStack dataset from Loghub.
 Dataset source:
 https://github.com/logpai/loghub/tree/master/OpenStack
 
-The current labelled dataset contains:
-
 | Category | Records |
 |---|---:|
 | Total records | 18,434 |
 | Majority class | 18,322 |
 | Minority class | 112 |
+| Affected virtual machines | 4 |
+| Minority class percentage | 0.61% |
 
-Positive labels are derived by matching log records with
-known affected virtual machine IDs.
+Positive labels are derived by matching log records with known affected virtual machine IDs.
 
-These labels represent affected-VM associations rather
-than confirmed individual log anomalies.
+These labels represent affected-VM associations rather than confirmed individual log anomalies. Unmatched records are not necessarily verified normal logs.
 
-## Data Preparation
+## Phase 1 - Data Preparation and Machine Learning
 
-The following steps have been implemented:
+### Data Preparation
 
-- Parsing unstructured system logs.
-- Extracting timestamps, log levels and components.
-- Checking missing values and duplicate records.
-- Performing exploratory data analysis.
-- Labelling records using affected VM identifiers.
-- Converting logs into structured CSV datasets.
+- Parsed unstructured OpenStack system logs.
+- Extracted timestamps, log levels, components and message content.
+- Performed missing-value and duplicate-record checks.
+- Conducted exploratory data analysis.
+- Generated labels using affected VM identifiers.
+- Converted raw logs into structured CSV datasets.
 
-## Feature Engineering
+### Feature Engineering
 
-| Feature | Description |
-|---|---|
-| LogLevel_Encoded | Numerical representation of log severity |
-| MessageLength | Length of the log message |
-| Hour | Hour extracted from the timestamp |
-| DayOfWeek | Day extracted from the timestamp |
-
-LogLevel_Encoded and MessageLength are currently used
-for baseline model training.
+| Feature | Description | Final Model |
+|---|---|---|
+| LogLevel_Encoded | Numerical representation of log severity | Included |
+| MessageLength | Length of extracted log content | Included |
+| Component | OpenStack service component | Included |
+| Hour | Hour extracted from timestamp | Excluded |
+| DayOfWeek | Day extracted from timestamp | Excluded |
 
 Hour was excluded to reduce the risk of shortcut learning.
 
-DayOfWeek was excluded because it contained no variation
-in the current dataset.
+DayOfWeek was excluded because it contained no variation in the current dataset.
 
-## Machine Learning Approach
+Component was encoded using OneHotEncoder with unknown-category handling.
+
+The final Random Forest model uses 12 input features:
+
+- 2 numerical features.
+- 10 one-hot encoded component features.
 
 ### Data Splitting
 
-A chronological 80:20 train-test split was implemented
-to reduce temporal data leakage.
+A chronological 80:20 train-test split was implemented to reduce temporal data leakage.
 
-Affected VM overlap was also checked between training
-and testing datasets.
+Affected VM overlap was checked, with no affected VM identifiers shared between training and testing datasets.
 
 | Dataset | Total | Class 0 | Class 1 |
 |---|---:|---:|---:|
 | Training | 14,747 | 14,691 | 56 |
 | Testing | 3,687 | 3,631 | 56 |
 
-StandardScaler was fitted only on the training dataset
-and subsequently applied to the testing dataset.
+StandardScaler was fitted only on the training dataset for Logistic Regression.
 
-### Baseline Model
+OneHotEncoder was fitted only on the training dataset for Random Forest.
 
-Logistic Regression was selected as a simple,
-interpretable baseline classification model.
+### Class Imbalance Handling
 
-### Baseline Evaluation Results
+Class weighting was selected to address severe class imbalance while preserving original training records.
+
+The following configurations were evaluated:
+
+- Baseline Logistic Regression.
+- Class-weighted Logistic Regression.
+- Class-weighted Random Forest with component features.
+
+### Model Evaluation
+
+| Metric | Logistic Regression | Weighted Logistic Regression | Weighted Random Forest |
+|---|---:|---:|---:|
+| Accuracy | 98.48% | 61.84% | 72.20% |
+| Precision | 0.0000 | 0.0172 | 0.0518 |
+| Recall | 0.0000 | 0.4286 | 1.0000 |
+| F1-score | 0.0000 | 0.0330 | 0.0985 |
+| ROC-AUC | 0.5859 | 0.5859 | 0.8589 |
+| Average Precision | 0.0236 | 0.0236 | 0.0520 |
+
+The baseline Logistic Regression model achieved high accuracy but failed to identify any positive test records.
+
+Class weighting improved minority-class recall, although precision remained low.
+
+Random Forest with additional component features achieved the strongest observed recall and ranking metrics among the evaluated configurations.
+
+### Selected Model
+
+Random Forest Classifier
+
+Configuration:
+
+- n_estimators = 100
+- class_weight = balanced
+- random_state = 42
+
+Confusion Matrix:
+
+| | Predicted Class 0 | Predicted Class 1 |
+|---|---:|---:|
+| Actual Class 0 | 2,606 | 1,025 |
+| Actual Class 1 | 0 | 56 |
+
+The model identified all 56 positive test records but also flagged 1,025 unmatched records.
+
+Random Forest was selected as an experimental screening model for the subsequent investigation pipeline, rather than a standalone incident detector.
+
+### Decision Threshold Evaluation
+
+Threshold experiments were conducted using a separate validation subset derived from the training data.
+
+| Threshold | Precision | Recall | F1-score | Flagged Records |
+|---|---:|---:|---:|---:|
+| 0.5 | 0.0220 | 0.9444 | 0.0431 | 771 |
+| 0.6 | 0.0220 | 0.9444 | 0.0431 | 771 |
+| 0.7 | 0.0220 | 0.9444 | 0.0431 | 771 |
+| 0.8 | 0.0000 | 0.0000 | 0.0000 | 0 |
+| 0.9 | 0.0000 | 0.0000 | 0.0000 | 0 |
+
+Increasing the threshold did not improve the observed precision-recall trade-off.
+
+The default decision threshold of 0.5 was retained.
+
+The validation experiment was limited by the small number of affected virtual machines.
+
+## Phase 2 - Model Integration and Inference
+
+### Model Serialization
+
+The trained Random Forest model and fitted OneHotEncoder were saved using Joblib.
+
+This allows inference without retraining the model for every prediction.
+
+### Raw Log Parsing
+
+Implemented a reusable log parser to extract:
+
+- Date
+- Time
+- Log level
+- Component
+- Message content
+
+The parser converts raw OpenStack log messages into structured inputs for inference.
+
+### Inference Preprocessing
+
+Implemented preprocessing consistent with the training pipeline:
+
+- Log-level encoding.
+- Message-length calculation.
+- Component one-hot encoding.
+- Model-compatible feature representation.
+
+The inference pipeline produces the same 12 input features used during model training.
+
+### Single-Log Prediction
+
+Implemented prediction for individual raw log messages.
+
+Prediction outputs include:
+
+- Predicted class.
+- Anomaly screening score.
+- Suspicious log status.
+
+### Batch Prediction
+
+Implemented batch inference to process multiple raw log records.
 
 | Metric | Result |
 |---|---:|
-| Accuracy | 98.48% |
-| Precision | 0.0000 |
-| Recall | 0.0000 |
-| F1-score | 0.0000 |
-| ROC-AUC | 0.5859 |
-| Average Precision | 0.0236 |
+| Total logs processed | 18,434 |
+| Valid logs | 18,434 |
+| Invalid logs | 0 |
+| Logs not flagged | 12,945 |
+| Suspicious logs flagged | 5,489 |
+| Input features per record | 12 |
+| Prediction records saved | 18,434 |
 
-Despite achieving high accuracy, the baseline model
-failed to identify any positive test records.
+All prediction results and suspicious log records are exported separately for downstream investigation.
 
-This highlights the limitations of accuracy when
-evaluating highly imbalanced classification problems.
+These results demonstrate batch processing functionality. They do not represent independent model evaluation because the processed dataset includes training records.
 
-### Class Imbalance Strategy — In Progress
+### Training-Inference Feature Consistency
 
-Class Weighting has been selected as the next improvement.
+Validated inference-generated features against the original feature-engineered dataset.
 
-The selection is based on:
+| Feature | Matching Records | Mismatches |
+|---|---:|---:|
+| LogLevel_Encoded | 18,434 | 0 |
+| MessageLength | 18,434 | 0 |
+| Component | 18,434 | 0 |
 
-- Severe class imbalance.
-- Zero minority-class recall in the baseline model.
-- Preservation of original training records.
-- Avoidance of unnecessary data duplication.
-- Potential computational efficiency compared to oversampling.
+All tested records matched across the three feature checks.
 
-Its effectiveness will be assessed through model evaluation
-before adopting it in the final system.
+This verifies consistency between the tested training and inference preprocessing implementations.
+
+### Invalid Log Handling
+
+The inference pipeline was tested using a mixture of valid and invalid log messages.
+
+| Test | Result |
+|---|---:|
+| Valid test logs | 1 |
+| Invalid test logs | 3 |
+| Successfully processed valid logs | 1 |
+| Invalid log handling | Passed |
+
+Invalid log records are handled without preventing valid records from being processed.
+
+## Project Structure
+
+    LogSage-AI/
+    |
+    |-- artifacts/
+    |-- data/
+    |
+    |-- src/
+    |   |-- logsage_ai/
+    |       |-- __init__.py
+    |       |-- inspect_logs.py
+    |       |-- anomaly_labeling.py
+    |       |-- eda.py
+    |       |-- feature_engineering.py
+    |       |
+    |       |-- data_preparation/
+    |       |   |-- data_split.py
+    |       |   |-- preprocessing_rf.py
+    |       |
+    |       |-- experiments/
+    |       |   |-- feature_analysis.py
+    |       |   |-- logistic_regression.py
+    |       |   |-- logistic_regression_balanced.py
+    |       |   |-- preprocessing.py
+    |       |
+    |       |-- models/
+    |       |   |-- random_forest.py
+    |       |   |-- model_evaluation.py
+    |       |   |-- threshold_adjustment.py
+    |       |
+    |       |-- inference/
+    |           |-- log_parser.py
+    |           |-- preprocessing.py
+    |           |-- predictor.py
+    |           |-- batch_predictor.py
+    |           |-- test_inference.py
+    |
+    |-- .gitignore
+    |-- .python-version
+    |-- pyproject.toml
+    |-- uv.lock
+    |-- README.md
+
+Generated datasets and serialized model artifacts are excluded from version control.
+
+## Getting Started
+
+### Clone the Repository
+
+    git clone https://github.com/Pooja-raju-29/LogSage-AI.git
+    cd LogSage-AI
+
+### Install Dependencies
+
+Install uv and synchronize the project environment:
+
+    uv sync
+
+### Prepare the Dataset
+
+Download the OpenStack dataset from Loghub and place the required raw log files and anomaly labels in:
+
+    data/raw/OpenStack/
+
+Run the data preparation, anomaly labelling and feature engineering scripts to generate the processed datasets.
+
+The required dataset and output directories must be available before running the relevant scripts.
+
+### Train the Random Forest Model
+
+After preparing the feature-engineered dataset:
+
+    uv run python -m logsage_ai.models.random_forest
+
+### Run Single-Log Inference
+
+    uv run python -m logsage_ai.inference.predictor
+
+### Run Batch Inference
+
+    uv run python -m logsage_ai.inference.batch_predictor
+
+### Run Inference Validation
+
+    uv run python -m logsage_ai.inference.test_inference
+
+The training and inference commands require the corresponding locally generated datasets and model artifacts.
 
 ## Development Roadmap
 
-### Phase 1 — Data Preparation
+### Phase 1 - Data Preparation and Machine Learning
 
 - [x] Project environment setup
 - [x] Dataset collection
 - [x] Log parsing and data cleaning
-- [x] Exploratory Data Analysis
+- [x] Exploratory data analysis
 - [x] Anomaly labelling
 - [x] Feature engineering
-
-### Phase 2 — Machine Learning
-
 - [x] Chronological data splitting
 - [x] Affected VM overlap validation
-- [x] Feature selection
-- [x] Feature scaling
 - [x] Logistic Regression baseline
-- [x] Model evaluation
-- [x] Class imbalance analysis
-- [ ] Class-weighted model implementation
-- [ ] Model improvement and validation
-- [ ] Final model selection
+- [x] Class imbalance handling
+- [x] Random Forest implementation
+- [x] Model evaluation and comparison
+- [x] Decision threshold evaluation
+- [x] Prototype model selection
 
-### Phase 3 — Generative and Agentic AI
+### Phase 2 - Model Integration and Inference
 
-- [ ] LLM integration
-- [ ] Evidence collection
+- [x] Model serialization
+- [x] Encoder serialization
+- [x] Model and encoder loading
+- [x] Raw log parser
+- [x] Inference preprocessing
+- [x] Single-log prediction
+- [x] Batch prediction
+- [x] Training-inference feature consistency validation
+- [x] Invalid log handling
+- [x] Prediction results export
+- [x] Suspicious log export
+
+### Phase 3 - Generative AI and Agentic AI
+
+- [ ] Suspicious log evidence collection
+- [ ] Google Gemini integration
+- [ ] Prompt engineering
 - [ ] LangChain integration
+- [ ] Structured investigation outputs
 - [ ] LangGraph investigation workflow
 - [ ] Potential root cause identification
 - [ ] Troubleshooting recommendations
 
-### Phase 4 — Production Engineering
+### Phase 4 - Application Development
 
 - [ ] FastAPI integration
+- [ ] Prediction endpoints
+- [ ] Investigation endpoints
 - [ ] User interface
-- [ ] System testing and evaluation
+- [ ] End-to-end application integration
+
+### Phase 5 - Testing and Deployment
+
+- [ ] Automated unit and integration tests
+- [ ] LLM response evaluation
+- [ ] End-to-end system evaluation
 - [ ] Docker containerization
-- [ ] CI/CD pipeline
+- [ ] GitHub Actions CI/CD
+- [ ] Application deployment
 
 ## Current Limitations
 
 - Highly imbalanced dataset.
 - Limited number of affected virtual machines.
-- Indirect anomaly labels.
-- Limited baseline input features.
+- Indirect anomaly labels based on affected VM associations.
+- Limited model input features.
+- Low precision and a high volume of flagged records.
+- Limited threshold validation data.
+- Repeated exploratory evaluation on the same test split.
 - Generalization to unseen incidents remains unverified.
+- Generative AI investigation capabilities are not yet implemented.
 
-These limitations will guide subsequent development
-and evaluation.
+The current model is intended for preliminary log screening and should not be treated as a production-ready incident detection system.
 
 ## Engineering Principles
 
@@ -249,16 +500,21 @@ The project follows a problem-driven engineering approach:
 - Modular and maintainable code.
 - Data leakage prevention.
 - Evidence-driven model selection.
+- Training-inference consistency.
 - Computational efficiency.
 - Reproducible experiments.
 - Meaningful evaluation.
+- Robust input handling.
 - Avoidance of unnecessary technical complexity.
 
-Each technique is introduced to address an identified
-problem rather than simply increase the technology stack.
+Each technique is introduced to address an identified problem rather than simply increase the technology stack.
+
+## Acknowledgements
+
+OpenStack log dataset provided by the Loghub project.
+
+https://github.com/logpai/loghub
 
 ---
 
-**This project is actively under development.
-Documentation and implementation will be updated
-as development progresses.**
+**This project is actively under development. Phase 1 and Phase 2 are completed, with Generative AI and Agentic AI integration planned as the next milestone.**
