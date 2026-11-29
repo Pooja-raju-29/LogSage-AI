@@ -1,0 +1,28 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Environment variables and API keys
+.env
+.env.*
+!.env.example
+
+# Raw and processed datasets
+data/
+
+# Trained model artifacts
+*.pkl
+*.joblib
+
+# Testing cache
+.pytest_cache/
+
+README_local_backup.md
+artifacts/
