@@ -1,4 +1,3 @@
-
 # LogSage AI - Intelligent Incident Investigation Assistant
 
 ![Status](https://img.shields.io/badge/Status-In%20Development-orange)
@@ -7,17 +6,19 @@
 ![Phase 1](https://img.shields.io/badge/Phase%201-Completed-brightgreen)
 ![Phase 2](https://img.shields.io/badge/Phase%202-Completed-brightgreen)
 
+![Phase 3](https://img.shields.io/badge/Phase%203-Completed-brightgreen)
+
 ## Project Overview
 
 LogSage AI is an AI-powered incident investigation assistant being developed to identify potential anomalies in system logs and support automated incident investigation.
 
-The project combines Machine Learning with planned Generative AI and Agentic AI capabilities to assist engineers in understanding system failures, investigating potential root causes, and generating actionable troubleshooting recommendations.
+The project combines Machine Learning with Generative AI and a LangGraph investigation workflow to screen suspicious OpenStack logs, correlate evidence, assess potential incidents, and generate structured troubleshooting recommendations.
 
 > Project Status: Actively under development.
 >
-> Phase 1 (Machine Learning) and Phase 2 (Model Integration) are completed.
+> Phase 1 (Machine Learning), Phase 2 (Model Integration) and Phase 3 (Generative AI Investigation) are implemented.
 >
-> Next milestone: Generative AI and Agentic AI integration.
+> Next milestone: FastAPI and Streamlit application development.
 
 ## Problem Statement
 
@@ -33,7 +34,7 @@ LogSage AI aims to reduce manual investigation efforts by combining ML-based ano
 - Support single-log and batch predictions.
 - Identify relevant evidence for incident investigation.
 - Generate context-aware explanations using LLMs.
-- Build an agentic investigation workflow.
+- Build a state-based investigation workflow using LangGraph.
 - Develop a modular and reproducible AI system.
 
 ## System Architecture
@@ -69,24 +70,26 @@ LogSage AI aims to reduce manual investigation efforts by combining ML-based ano
             v
     Prediction Results and CSV Export
 
-### Planned Investigation Pipeline
+### Implemented Investigation Pipeline
 
-    Suspicious Logs
+    Prediction Results + Selected Suspicious Log
             |
             v
-    Evidence Collection
+    LangGraph Workflow
             |
             v
-    Google Gemini + LangChain
+    Evidence Collection (Time Window + Request / VM IDs)
             |
             v
-    LangGraph Investigation Workflow
+    Evidence Formatting and Basic Redaction
             |
             v
-    Potential Root Causes and Recommendations
+    LangChain Prompt Template + Google Gemini
             |
             v
-    FastAPI and User Interface
+    Pydantic Structured Investigation Report
+
+FastAPI and Streamlit integration are planned for Phase 4.
 
 ## Technology Stack
 
@@ -102,15 +105,19 @@ LogSage AI aims to reduce manual investigation efforts by combining ML-based ano
 | Joblib | Model and encoder serialization |
 | uv | Dependency and environment management |
 | Git and GitHub | Version control |
+| Google Gemini | LLM-based evidence analysis |
+| LangChain | Model integration and reusable prompt templates |
+| LangGraph | State-based investigation workflow orchestration |
+| Pydantic | Structured report schema and validation |
+| python-dotenv | Environment variable loading |
 
 ### Planned Integration
 
-- Google Gemini
-- LangChain
-- LangGraph
 - FastAPI
+- Streamlit
 - Docker
 - GitHub Actions
+- AWS deployment
 
 ## Dataset
 
@@ -330,6 +337,69 @@ The inference pipeline was tested using a mixture of valid and invalid log messa
 
 Invalid log records are handled without preventing valid records from being processed.
 
+## Phase 3 - Generative AI and Investigation Workflow
+
+### Evidence Collection and Correlation
+
+- Selects an ML-flagged event from the batch prediction results.
+- Collects surrounding logs within a 30-second window on either side of the event.
+- Correlates records using extracted request IDs and VM IDs, retaining the selected event.
+- Includes both flagged and unflagged records when they match the correlation criteria.
+
+In the initial example, correlation reduced 71 surrounding records to 19 related records. This is a heuristic for selecting context, not proof that all relevant evidence has been captured.
+
+### Evidence Preparation and Redaction
+
+- Formats timestamps, log IDs, components, messages, ML predictions and screening scores.
+- Masks IPv4-like addresses and replaces 32-character hexadecimal identifiers with consistent placeholders within the evidence text.
+- Retains request and VM UUIDs for correlation in the public example dataset.
+
+Redaction is basic and is not sufficient for confidential production logs.
+
+### Gemini and LangChain Integration
+
+- Integrates Gemini using ChatGoogleGenerativeAI (`gemini-3.5-flash-lite`).
+- Loads the API key from a local `.env` file.
+- Uses ChatPromptTemplate to separate investigation instructions from log evidence.
+- Instructs the model to cite log IDs, avoid unsupported conclusions, distinguish accepted requests from completed operations and acknowledge insufficient evidence.
+
+### Structured Investigation Reports
+
+Pydantic defines the seven required report fields:
+
+| Field | Type |
+|---|---|
+| incident_assessment | String |
+| event_timeline | List of strings |
+| affected_components | List of strings |
+| possible_root_cause | String |
+| supporting_evidence | List of strings |
+| recommended_actions | List of strings |
+| limitations | List of strings |
+
+LangChain's structured output integration returns a Pydantic report that can be serialized as JSON. Schema validation checks structure and types, not factual accuracy.
+
+### LangGraph Workflow
+
+The investigation uses a shared TypedDict state and three sequential nodes:
+
+1. `collect_evidence`: Collects and correlates relevant logs.
+2. `prepare_evidence`: Formats and redacts evidence.
+3. `investigate`: Generates the structured report using Gemini.
+
+The `investigate(df, selected_log)` function in `investigator.py` provides a reusable entry point for the compiled workflow. The implementation uses deterministic workflow orchestration, not autonomous multi-agent decision-making.
+
+### Initial Investigation Tests
+
+| Scenario | Observed result |
+|---|---|
+| Flagged event showing VM creation and deletion | Report described successful lifecycle operations without confirming a failure. |
+| Flagged event associated with a held-out affected VM | Report identified accepted creation request, successful resource claim and image creation; no failure was confirmed in the supplied evidence. |
+| Revised prompt on the affected VM example | Report distinguished HTTP 202 acceptance from completion and acknowledged missing provisioning steps. |
+| Structured output and LangGraph execution | Successfully returned all seven report fields in the tested runs. |
+
+The affected VM example had an ML screening score of approximately 0.7704. This is not a calibrated probability of an incident. The test demonstrates pipeline functionality and illustrates the need for evidence-based conclusions; it does not establish root cause identification accuracy.
+
 ## Project Structure
 
     LogSage-AI/
@@ -361,11 +431,23 @@ Invalid log records are handled without preventing valid records from being proc
     |       |   |-- threshold_adjustment.py
     |       |
     |       |-- inference/
-    |           |-- log_parser.py
-    |           |-- preprocessing.py
-    |           |-- predictor.py
-    |           |-- batch_predictor.py
-    |           |-- test_inference.py
+    |       |   |-- log_parser.py
+    |       |   |-- preprocessing.py
+    |       |   |-- predictor.py
+    |       |   |-- batch_predictor.py
+    |       |   |-- test_inference.py
+    |       |
+    |       |-- investigation/
+    |           |-- __init__.py
+    |           |-- evidence_collector.py
+    |           |-- evidence_formatter.py
+    |           |-- redaction.py
+    |           |-- llm.py
+    |           |-- prompts.py
+    |           |-- schemas.py
+    |           |-- state.py
+    |           |-- workflow.py
+    |           |-- investigator.py
     |
     |-- .gitignore
     |-- .python-version
@@ -373,7 +455,7 @@ Invalid log records are handled without preventing valid records from being proc
     |-- uv.lock
     |-- README.md
 
-Generated datasets and serialized model artifacts are excluded from version control.
+Generated datasets, serialized model artifacts and local `.env` credentials are excluded from version control.
 
 ## Getting Started
 
@@ -418,6 +500,22 @@ After preparing the feature-engineered dataset:
 
 The training and inference commands require the corresponding locally generated datasets and model artifacts.
 
+### Configure Gemini
+
+Create a `.env` file in the project root and set your own Gemini API key:
+
+    GEMINI_API_KEY=your_api_key_here
+
+Never commit the actual API key. Gemini access is subject to provider quotas, availability and applicable billing. Use public or appropriately sanitized logs only.
+
+### Run AI Investigation
+
+After generating batch prediction results:
+
+    uv run python -m logsage_ai.investigation.investigator
+
+The command selects the first flagged event and prints a structured JSON report. It requires `data/predictions/prediction_results.csv` and valid Gemini credentials.
+
 ## Development Roadmap
 
 ### Phase 1 - Data Preparation and Machine Learning
@@ -451,23 +549,23 @@ The training and inference commands require the corresponding locally generated 
 - [x] Prediction results export
 - [x] Suspicious log export
 
-### Phase 3 - Generative AI and Agentic AI
+### Phase 3 - Generative AI and Investigation Workflow
 
-- [ ] Suspicious log evidence collection
-- [ ] Google Gemini integration
-- [ ] Prompt engineering
-- [ ] LangChain integration
-- [ ] Structured investigation outputs
-- [ ] LangGraph investigation workflow
-- [ ] Potential root cause identification
-- [ ] Troubleshooting recommendations
+- [x] Suspicious log evidence collection and correlation
+- [x] Evidence formatting and basic redaction
+- [x] Google Gemini integration
+- [x] Prompt engineering and LangChain integration
+- [x] Pydantic structured investigation outputs
+- [x] LangGraph state and workflow orchestration
+- [x] Potential root cause assessment and troubleshooting report generation
+- [x] Initial end-to-end investigation tests
 
 ### Phase 4 - Application Development
 
 - [ ] FastAPI integration
 - [ ] Prediction endpoints
 - [ ] Investigation endpoints
-- [ ] User interface
+- [ ] Streamlit user interface
 - [ ] End-to-end application integration
 
 ### Phase 5 - Testing and Deployment
@@ -477,7 +575,8 @@ The training and inference commands require the corresponding locally generated 
 - [ ] End-to-end system evaluation
 - [ ] Docker containerization
 - [ ] GitHub Actions CI/CD
-- [ ] Application deployment
+- [ ] Privacy and API error handling
+- [ ] AWS application deployment
 
 ## Current Limitations
 
@@ -489,7 +588,12 @@ The training and inference commands require the corresponding locally generated 
 - Limited threshold validation data.
 - Repeated exploratory evaluation on the same test split.
 - Generalization to unseen incidents remains unverified.
-- Generative AI investigation capabilities are not yet implemented.
+- Time-window and identifier-based correlation may omit relevant logs.
+- Basic redaction does not cover all sensitive information.
+- LLM conclusions and recommendations may be inaccurate or overconfident.
+- Structured output validation does not establish factual correctness.
+- Investigation testing is limited to initial examples; broader evaluation is pending.
+- The current workflow is on-demand, not live monitoring or autonomous remediation.
 
 The current model is intended for preliminary log screening and should not be treated as a production-ready incident detection system.
 
@@ -517,4 +621,4 @@ https://github.com/logpai/loghub
 
 ---
 
-**This project is actively under development. Phase 1 and Phase 2 are completed, with Generative AI and Agentic AI integration planned as the next milestone.**
+**This project is actively under development. Phases 1–3 are implemented. FastAPI and Streamlit application development is the next milestone, followed by comprehensive testing and deployment.**
