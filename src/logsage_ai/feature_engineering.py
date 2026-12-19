@@ -22,10 +22,13 @@ df["Timestamp"] = pd.to_datetime(df["Timestamp"])
 df["Hour"] = df["Timestamp"].dt.hour
 df["DayOfWeek"] = df["Timestamp"].dt.day_of_week
 
-# 5. Calculate message length
-df["MessageLength"] = df["Content"].fillna("").str.len()
+# 5. Clean message content
+df["Content"] = df["Content"].fillna("").str.rstrip("\r\n")
 
-# 6. Select ML features and target
+# 6. Calculate message length
+df["MessageLength"] = df["Content"].str.len()
+
+# 7. Select features and target
 features = [
     "LogLevel_Encoded",
     "Hour",
@@ -33,16 +36,17 @@ features = [
     "MessageLength"
 ]
 
-# 7. Display results
+# 8. Display results
 print(df[features + ["Anomaly_Label"]].head(10))
 
-# 8. Check missing values
+# 9. Check missing values
 print("\nMissing values:")
 print(df[features].isnull().sum())
 
-# 9. Save feature-engineered data
+# 10. Save feature-engineered data
 df.to_csv(
     "data/processed_data/openstack_features.csv",
     index=False
 )
+
 print("Feature engineering completed successfully!")

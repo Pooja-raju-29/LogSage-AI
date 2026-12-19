@@ -8,6 +8,9 @@
 
 ![Phase 3](https://img.shields.io/badge/Phase%203-Completed-brightgreen)
 
+![Phase 4](https://img.shields.io/badge/Phase%204-Implemented-brightgreen)
+![Phase 5](https://img.shields.io/badge/Phase%205-Testing-blue)
+
 ## Project Overview
 
 LogSage AI is an AI-powered incident investigation assistant being developed to identify potential anomalies in system logs and support automated incident investigation.
@@ -16,9 +19,9 @@ The project combines Machine Learning with Generative AI and a LangGraph investi
 
 > Project Status: Actively under development.
 >
-> Phase 1 (Machine Learning), Phase 2 (Model Integration) and Phase 3 (Generative AI Investigation) are implemented.
+> Phases 1–4 are implemented. Phase 5 testing and qualitative LLM evaluation have been conducted; final regression and manual UI verification are noted below.
 >
-> Next milestone: FastAPI and Streamlit application development.
+> Next milestone: Docker containerization.
 
 ## Problem Statement
 
@@ -72,7 +75,7 @@ LogSage AI aims to reduce manual investigation efforts by combining ML-based ano
 
 ### Implemented Investigation Pipeline
 
-    Prediction Results + Selected Suspicious Log
+    Prediction Results + Selected Log (Flagged or Unflagged)
             |
             v
     LangGraph Workflow
@@ -89,7 +92,19 @@ LogSage AI aims to reduce manual investigation efforts by combining ML-based ano
             v
     Pydantic Structured Investigation Report
 
-FastAPI and Streamlit integration are planned for Phase 4.
+### Application Pipeline
+
+    Streamlit UI → FastAPI /predict → ML batch inference
+         |
+         v
+    Review suspicious logs or all logs
+         |
+         v
+    Select log → Prepare surrounding evidence → FastAPI /investigate
+         |
+         v
+    LangGraph → Gemini → Structured report → Streamlit
+
 
 ## Technology Stack
 
@@ -111,10 +126,13 @@ FastAPI and Streamlit integration are planned for Phase 4.
 | Pydantic | Structured report schema and validation |
 | python-dotenv | Environment variable loading |
 
+| FastAPI / Uvicorn | REST API and local server |
+| Streamlit | Interactive log review and investigation |
+| Requests | UI-to-API communication |
+| pytest / HTTPX | Automated testing and API test client |
+
 ### Planned Integration
 
-- FastAPI
-- Streamlit
 - Docker
 - GitHub Actions
 - AWS deployment
@@ -322,7 +340,7 @@ Validated inference-generated features against the original feature-engineered d
 
 All tested records matched across the three feature checks.
 
-This verifies consistency between the tested training and inference preprocessing implementations.
+This verifies consistency between the tested training and inference preprocessing implementations. During Phase 5, inconsistent trailing newline handling was identified and corrected in both paths. The Random Forest was retrained and batch predictions regenerated; the reported Random Forest metrics and aggregate batch counts were reproduced. Earlier Logistic Regression and threshold results are historical exploratory results from before this correction.
 
 ### Invalid Log Handling
 
@@ -341,7 +359,7 @@ Invalid log records are handled without preventing valid records from being proc
 
 ### Evidence Collection and Correlation
 
-- Selects an ML-flagged event from the batch prediction results.
+- Selects an event from the batch prediction results (flagged by default in the CLI; flagged or unflagged in the application).
 - Collects surrounding logs within a 30-second window on either side of the event.
 - Correlates records using extracted request IDs and VM IDs, retaining the selected event.
 - Includes both flagged and unflagged records when they match the correlation criteria.
@@ -400,6 +418,63 @@ The `investigate(df, selected_log)` function in `investigator.py` provides a reu
 
 The affected VM example had an ML screening score of approximately 0.7704. This is not a calibrated probability of an incident. The test demonstrates pipeline functionality and illustrates the need for evidence-based conclusions; it does not establish root cause identification accuracy.
 
+## Phase 4 - Application Development
+
+### FastAPI Backend
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Basic service health response |
+| POST | `/predict` | Upload a `.log` file and return batch predictions |
+| POST | `/investigate` | Investigate a selected log and return a structured report |
+
+The API validates inputs using Pydantic, handles invalid files and log IDs, preserves original log identifiers and returns appropriate HTTP errors for AI service failures. Uploaded files are processed using temporary storage.
+
+### Streamlit Frontend
+
+- Upload and analyze OpenStack log files.
+- Display total valid logs, suspicious logs and unflagged logs.
+- Switch between suspicious logs and all logs.
+- Select a log and inspect its message, component, severity and screening score.
+- Send a surrounding time window to the investigation API rather than the entire prediction dataset.
+- Display structured AI investigation reports and API error messages.
+
+Local application testing processed 18,434 valid records, of which 5,489 were flagged and 12,945 were not flagged. AI reports were generated through the application. These are functional demonstrations, not independent detection accuracy measurements.
+
+## Phase 5 - Testing and Evaluation
+
+### Automated Testing
+
+| Test group | Test cases |
+|---|---:|
+| Component tests (parsing, preprocessing, prediction, evidence collection, UI evidence preparation, redaction) | 52 |
+| Model integration | 5 |
+| Batch integration | 7 |
+| FastAPI integration | 24 |
+| LangGraph integration | 9 |
+| Total expected suite | 97 |
+
+The earlier 96-test suite passed. After manual investigation support was added, all 24 API integration tests passed in 7.66 seconds. The full regression run was reported complete; its final terminal summary has not been independently reviewed here. AI calls are mocked in API and workflow tests, so these tests verify software behavior rather than LLM factual accuracy.
+
+### Qualitative LLM Evaluation
+
+| Scenario | Observation |
+|---|---|
+| Successful VM lifecycle | No incident confirmed from the available evidence |
+| Explicit vCPU retrieval failure (Log ID 1578) | Revised prompt identified the individual operation failure without confirming a system-wide incident |
+| Insufficient evidence | Report acknowledged limited evidence and uncertain impact |
+| Regression example | Revised prompt continued to describe normal lifecycle evidence |
+
+Prompt optimization emphasizes explicit operational failures, evidence-backed claims, uncertainty, and the distinction between initiated and completed operations. Some unsupported or overconfident claims remained. This small qualitative evaluation does not establish statistical accuracy.
+
+See [LLM evaluation notes](src/logsage_ai/docs/llm_evaluation.md) for the detailed evaluation.
+
+### Manual Investigation of Unflagged Logs
+
+The screening model did not flag any of the 275 WARNING records or 197 keyword-matched records in the evaluated batch. These categories overlap and do not establish confirmed false negatives. The model uses severity, message length and component features rather than message semantics.
+
+The application therefore supports investigation of both flagged and unflagged logs. API tests verify acceptance of unflagged records and correct original log selection even when records are reordered by timestamp. The specific Streamlit end-to-end selection of Log ID 1578 still requires documented confirmation of the selected ID and backend evidence.
+
 ## Project Structure
 
     LogSage-AI/
@@ -438,16 +513,31 @@ The affected VM example had an ML screening score of approximately 0.7704. This 
     |       |   |-- test_inference.py
     |       |
     |       |-- investigation/
-    |           |-- __init__.py
-    |           |-- evidence_collector.py
-    |           |-- evidence_formatter.py
-    |           |-- redaction.py
-    |           |-- llm.py
-    |           |-- prompts.py
-    |           |-- schemas.py
-    |           |-- state.py
-    |           |-- workflow.py
-    |           |-- investigator.py
+    |       |   |-- __init__.py
+    |       |   |-- evidence_collector.py
+    |       |   |-- evidence_formatter.py
+    |       |   |-- redaction.py
+    |       |   |-- llm.py
+    |       |   |-- prompts.py
+    |       |   |-- schemas.py
+    |       |   |-- state.py
+    |       |   |-- workflow.py
+    |       |   |-- investigator.py
+    |       |
+    |       |-- api/
+    |       |   |-- main.py
+    |       |   |-- schemas.py
+    |       |-- ui/
+    |       |   |-- app.py
+    |       |   |-- evidence_preparation.py
+    |       |-- evaluation/
+    |       |   |-- identify_failure_logs.py
+    |       |   |-- evaluate_failure.py
+    |       |   |-- evaluate_insufficient_evidence.py
+    |       |-- docs/
+    |           |-- llm_evaluation.md
+    |
+    |-- tests/
     |
     |-- .gitignore
     |-- .python-version
@@ -516,6 +606,33 @@ After generating batch prediction results:
 
 The command selects the first flagged event and prints a structured JSON report. It requires `data/predictions/prediction_results.csv` and valid Gemini credentials.
 
+### Run the Local Application
+
+With dependencies installed, model artifacts generated and Gemini configured, open two terminals in the project root.
+
+Backend:
+
+```powershell
+uv run uvicorn logsage_ai.api.main:app --reload
+```
+
+Frontend:
+
+```powershell
+uv run streamlit run src/logsage_ai/ui/app.py
+```
+
+- API documentation: http://127.0.0.1:8000/docs
+- Streamlit: http://localhost:8501
+
+### Run Automated Tests
+
+```powershell
+uv run pytest tests/ -v
+```
+
+The current local test setup requires the generated model artifacts and environment configuration. A clean-environment CI setup is planned.
+
 ## Development Roadmap
 
 ### Phase 1 - Data Preparation and Machine Learning
@@ -562,21 +679,31 @@ The command selects the first flagged event and prints a structured JSON report.
 
 ### Phase 4 - Application Development
 
-- [ ] FastAPI integration
-- [ ] Prediction endpoints
-- [ ] Investigation endpoints
-- [ ] Streamlit user interface
-- [ ] End-to-end application integration
+- [x] FastAPI integration
+- [x] Prediction and investigation endpoints
+- [x] Streamlit user interface
+- [x] Local application integration
 
-### Phase 5 - Testing and Deployment
+### Phase 5 - Testing and Evaluation
 
-- [ ] Automated unit and integration tests
-- [ ] LLM response evaluation
-- [ ] End-to-end system evaluation
-- [ ] Docker containerization
-- [ ] GitHub Actions CI/CD
-- [ ] Privacy and API error handling
-- [ ] AWS application deployment
+- [x] Component and integration tests
+- [x] Qualitative LLM evaluation and prompt optimization
+- [x] Training-inference consistency correction
+- [x] Manual investigation support and API tests
+- [x] Basic redaction and API error handling
+- [ ] Document final full-suite output and specific unflagged UI verification
+
+### Phase 6 - Docker Containerization
+
+- [ ] Containerize and test the application
+
+### Phase 7 - GitHub Actions
+
+- [ ] Automated CI/CD workflow
+
+### Phase 8 - AWS Deployment
+
+- [ ] Cloud deployment and deployment verification
 
 ## Current Limitations
 
@@ -592,7 +719,10 @@ The command selects the first flagged event and prints a structured JSON report.
 - Basic redaction does not cover all sensitive information.
 - LLM conclusions and recommendations may be inaccurate or overconfident.
 - Structured output validation does not establish factual correctness.
-- Investigation testing is limited to initial examples; broader evaluation is pending.
+- Qualitative investigation evaluation covers a small number of examples; broader evaluation is pending.
+- ML screening can miss explicit operational failures; manual review remains necessary.
+- Authentication, upload limits and production-grade privacy controls are not implemented.
+- Docker, CI/CD and cloud deployment remain pending.
 - The current workflow is on-demand, not live monitoring or autonomous remediation.
 
 The current model is intended for preliminary log screening and should not be treated as a production-ready incident detection system.
@@ -621,4 +751,4 @@ https://github.com/logpai/loghub
 
 ---
 
-**This project is actively under development. Phases 1–3 are implemented. FastAPI and Streamlit application development is the next milestone, followed by comprehensive testing and deployment.**
+**This project is actively under development. The local ML and AI application is implemented, with automated testing and qualitative evaluation conducted. Docker containerization is the next milestone.**

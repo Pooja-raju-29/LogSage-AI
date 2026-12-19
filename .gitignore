@@ -26,3 +26,7 @@ data/
 
 README_local_backup.md
 artifacts/
+
+# Temporary API testing files
+/api_response.json
+/investigation_request.json

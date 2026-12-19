@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "fastapi>=0.168.1",
     "google-genai>=3.9.0",
     "joblib>=1.6.0",
     "langchain>=1.6.0",
@@ -15,8 +16,13 @@ dependencies = [
     "langgraph>=1.3.3",
     "matplotlib>=3.11.2",
     "pandas>=3.1.1",
+    "pytest>=9.2.0",
     "python-dotenv>=1.2.4",
+    "python-multipart>=0.0.34",
+    "requests>=2.34.2",
     "scikit-learn>=1.9.1",
+    "streamlit>=1.68.0",
+    "uvicorn>=0.58.0",
 ]
 
 [project.scripts]
@@ -25,3 +31,8 @@ logsage-ai = "logsage_ai:main"
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+]

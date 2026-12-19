@@ -1,5 +1,8 @@
 def parse_log(raw_log):
 
+    # Remove trailing line-ending characters
+    raw_log = raw_log.rstrip("\r\n")
+
     # 1. Split the raw log into fields
     parts = raw_log.split(maxsplit=6)
 
