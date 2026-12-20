@@ -2,11 +2,12 @@
 import streamlit as st
 import requests
 import pandas as pd
+import os
 
 from logsage_ai.ui.evidence_preparation import prepare_investigation_data
 
 
-API_URL = "http://127.0.0.1:8000"
+API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
 
 
 # 1. Error handling

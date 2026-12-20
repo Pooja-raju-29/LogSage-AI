@@ -1,0 +1,50 @@
+name: LogSage AI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build Docker image
+        run: docker build -t logsage-ai:ci .
+
+      - name: Run automated tests
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=$PWD/tests,target=/app/tests,readonly" \
+            logsage-ai:ci uv run --locked pytest tests -q
+
+      - name: Start backend container
+        run: |
+          docker run -d \
+            --name logsage-ci \
+            -p 127.0.0.1:8000:8000 \
+            logsage-ai:ci
+
+      - name: Verify backend health
+        run: |
+          curl --fail --retry 15 \
+            --retry-connrefused --retry-delay 2 \
+            http://localhost:8000/health
+
+      - name: Cleanup container
+        if: always()
+        run: |
+          docker logs logsage-ci || true
+          docker rm -f logsage-ci || true

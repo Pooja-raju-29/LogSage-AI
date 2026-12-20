@@ -7,7 +7,7 @@ wheels/
 *.egg-info
 
 # Virtual environments
-.venv
+.venv/
 
 # Environment variables and API keys
 .env
@@ -20,12 +20,14 @@ data/
 # Trained model artifacts
 *.pkl
 *.joblib
+artifacts/*
+
+# Required deployment artifacts
+!artifacts/random_forest.joblib
+!artifacts/encoder.joblib
 
 # Testing cache
 .pytest_cache/
-
-README_local_backup.md
-artifacts/
 
 # Temporary API testing files
 /api_response.json

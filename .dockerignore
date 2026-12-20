@@ -1,0 +1,26 @@
+# Virtual environment
+.venv/
+
+# Git
+.git/
+.gitignore
+
+# Sensitive credentials
+.env
+.env.*
+
+# Python cache
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+
+# Local editor settings
+.vscode/
+.idea/
+
+# Local test outputs
+api_response.json
+investigation_request.json
+
+# Backup files
+README_local_backup.md
