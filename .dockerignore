@@ -1,3 +1,4 @@
+
 # Virtual environment
 .venv/
 
@@ -6,8 +7,8 @@
 .gitignore
 
 # Sensitive credentials
-.env
-.env.*
+**/.env
+**/.env.*
 
 # Python cache
 **/__pycache__/
@@ -17,6 +18,9 @@
 # Local editor settings
 .vscode/
 .idea/
+
+# Raw and processed datasets
+data/
 
 # Local test outputs
 api_response.json
