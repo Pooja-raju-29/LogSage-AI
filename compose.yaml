@@ -1,3 +1,4 @@
+
 services:
 
   backend:
@@ -26,6 +27,8 @@ services:
       - "127.0.0.1:8501:8501"
     environment:
       API_URL: http://backend:8000
+      DEMO_PASSWORD: "${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}"
+      STREAMLIT_SERVER_MAX_UPLOAD_SIZE: "10"
     depends_on:
       backend:
         condition: service_healthy
