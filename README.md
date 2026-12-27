@@ -1,27 +1,18 @@
 # LogSage AI - Intelligent Incident Investigation Assistant
 
-![Status](https://img.shields.io/badge/Status-In%20Development-orange)
+![Status](https://img.shields.io/badge/Status-Cloud%20Deployed-brightgreen)
 ![Language](https://img.shields.io/badge/Language-Python-blue)
-![Domain](https://img.shields.io/badge/Domain-AI%20%26%20ML-green)
-![Phase 1](https://img.shields.io/badge/Phase%201-Completed-brightgreen)
-![Phase 2](https://img.shields.io/badge/Phase%202-Completed-brightgreen)
-
-![Phase 3](https://img.shields.io/badge/Phase%203-Completed-brightgreen)
-
-![Phase 4](https://img.shields.io/badge/Phase%204-Implemented-brightgreen)
-![Phase 5](https://img.shields.io/badge/Phase%205-Testing-blue)
+![CI](https://github.com/Pooja-raju-29/LogSage-AI/actions/workflows/ci.yaml/badge.svg)
+![CD](https://github.com/Pooja-raju-29/LogSage-AI/actions/workflows/cd.yaml/badge.svg)
+![AWS](https://img.shields.io/badge/Deployment-AWS%20EC2-orange)
 
 ## Project Overview
 
-LogSage AI is an AI-powered incident investigation assistant being developed to identify potential anomalies in system logs and support automated incident investigation.
+LogSage AI is an AI-powered incident investigation assistant designed to identify potential anomalies in system logs and support automated incident investigation.
 
 The project combines Machine Learning with Generative AI and a LangGraph investigation workflow to screen suspicious OpenStack logs, correlate evidence, assess potential incidents, and generate structured troubleshooting recommendations.
 
-> Project Status: Actively under development.
->
-> Phases 1–4 are implemented. Phase 5 testing and qualitative LLM evaluation have been conducted; final regression and manual UI verification are noted below.
->
-> Next milestone: Docker containerization.
+> **Project status:** Completed portfolio prototype, deployed and functionally verified on AWS EC2. Automated CI/CD is operational. This is not a production-ready incident detector or a continuously available public service.
 
 ## Problem Statement
 
@@ -125,17 +116,15 @@ LogSage AI aims to reduce manual investigation efforts by combining ML-based ano
 | LangGraph | State-based investigation workflow orchestration |
 | Pydantic | Structured report schema and validation |
 | python-dotenv | Environment variable loading |
-
 | FastAPI / Uvicorn | REST API and local server |
 | Streamlit | Interactive log review and investigation |
 | Requests | UI-to-API communication |
 | pytest / HTTPX | Automated testing and API test client |
-
-### Planned Integration
-
-- Docker
-- GitHub Actions
-- AWS deployment
+| Docker / Docker Compose | Containerized backend and frontend |
+| GitHub Actions | Automated testing and deployment |
+| AWS EC2 | Cloud application hosting |
+| AWS IAM / GitHub OIDC | Temporary deployment credentials |
+| AWS Systems Manager (SSM) | Remote deployment commands |
 
 ## Dataset
 
@@ -454,7 +443,7 @@ Local application testing processed 18,434 valid records, of which 5,489 were fl
 | LangGraph integration | 9 |
 | Total expected suite | 97 |
 
-The earlier 96-test suite passed. After manual investigation support was added, all 24 API integration tests passed in 7.66 seconds. The full regression run was reported complete; its final terminal summary has not been independently reviewed here. AI calls are mocked in API and workflow tests, so these tests verify software behavior rather than LLM factual accuracy.
+The earlier 96-test suite passed. After manual investigation support was added, all 24 API integration tests passed in 7.66 seconds. The subsequent GitHub Actions CI workflow passed, including automated tests and a backend health check. The exact final test count has not been separately recorded here. AI calls are mocked in API and workflow tests, so these tests verify software behavior rather than LLM factual accuracy.
 
 ### Qualitative LLM Evaluation
 
@@ -474,6 +463,67 @@ See [LLM evaluation notes](src/logsage_ai/docs/llm_evaluation.md) for the detail
 The screening model did not flag any of the 275 WARNING records or 197 keyword-matched records in the evaluated batch. These categories overlap and do not establish confirmed false negatives. The model uses severity, message length and component features rather than message semantics.
 
 The application therefore supports investigation of both flagged and unflagged logs. API tests verify acceptance of unflagged records and correct original log selection even when records are reordered by timestamp. The specific Streamlit end-to-end selection of Log ID 1578 still requires documented confirmation of the selected ID and backend evidence.
+
+## Phase 6 - Docker Containerization
+
+- Packaged the application using a Python 3.13 slim image and uv with locked dependencies.
+- Included the trained Random Forest and fitted encoder in the image for inference without retraining.
+- Used Docker Compose to run FastAPI and Streamlit as separate services.
+- Kept API credentials outside the image and repository.
+- Verified container startup and backend health.
+
+## Phase 7 - Automated CI/CD
+
+```mermaid
+flowchart TD
+    A[Push to main] --> B[GitHub Actions CI]
+    B --> C[Build Docker image]
+    C --> D[Run automated tests]
+    D --> E[Backend health check]
+    E --> F[Successful CI triggers CD]
+    F --> G[GitHub OIDC and AWS IAM]
+    G --> H[AWS SSM deployment command]
+    H --> I[EC2 checks out tested commit]
+    I --> J[Build image and start Compose services]
+    J --> K[Backend and frontend health checks]
+```
+
+### Continuous Integration
+
+The CI workflow builds the Docker image, runs automated tests and verifies the FastAPI health endpoint. Live Gemini requests are not required for the mocked AI tests.
+
+### Continuous Deployment
+
+The CD workflow runs after successful CI for a push to main. GitHub authenticates to AWS through OIDC using temporary IAM credentials rather than stored long-lived AWS access keys. AWS Systems Manager executes deployment commands on EC2, checks out the tested commit, rebuilds the application image, starts the Compose services and verifies both health endpoints. The workflow waits for the SSM command result and fails if deployment does not succeed.
+
+## Phase 8 - AWS Deployment
+
+| Component | Configuration |
+|---|---|
+| Cloud provider | AWS |
+| Compute | EC2 t3.small, Ubuntu |
+| Region | Europe (Frankfurt), eu-central-1 |
+| Application runtime | Docker Compose |
+| Backend | FastAPI, loopback port 8000 |
+| Frontend | Streamlit, loopback port 8501 |
+| Deployment authentication | GitHub OIDC and AWS IAM |
+| Remote deployment | AWS Systems Manager |
+
+### Deployment Verification
+
+| Check | Observed result |
+|---|---|
+| GitHub Actions CI | Passed |
+| GitHub Actions CD | Passed |
+| EC2 instance status | 3/3 checks passed |
+| Deployed Git revision | Matched tested commit aa2b17d at verification |
+| Backend `/health` | Healthy |
+| Frontend `/_stcore/health` | ok |
+| Deployed AI investigation | Structured reports generated for successful API operations |
+
+The deployed examples correctly avoided confirming an incident from limited evidence. An explicit operational failure scenario was evaluated locally; its deployed end-to-end verification is not documented. Health checks verify service availability, not model accuracy or all application functionality.
+
+Both service ports are bound to loopback on EC2. Access for private demonstrations can use SSH port forwarding. The application is not advertised as a public always-on service.
 
 ## Project Structure
 
@@ -539,13 +589,19 @@ The application therefore supports investigation of both flagged and unflagged l
     |
     |-- tests/
     |
+    |-- Dockerfile
+    |-- .dockerignore
+    |-- Docker Compose configuration
+    |-- .github/workflows/
+    |   |-- ci.yaml
+    |   |-- cd.yaml
     |-- .gitignore
     |-- .python-version
     |-- pyproject.toml
     |-- uv.lock
     |-- README.md
 
-Generated datasets, serialized model artifacts and local `.env` credentials are excluded from version control.
+Generated datasets and local `.env` credentials are excluded from version control. The required trained Random Forest and encoder artifacts are tracked for reproducible inference, CI and deployment.
 
 ## Getting Started
 
@@ -559,6 +615,8 @@ Generated datasets, serialized model artifacts and local `.env` credentials are 
 Install uv and synchronize the project environment:
 
     uv sync
+
+The repository includes the trained model and encoder. For application use, retraining is not required. The following dataset preparation and training steps are optional for reproducing the experiments.
 
 ### Prepare the Dataset
 
@@ -608,7 +666,7 @@ The command selects the first flagged event and prints a structured JSON report.
 
 ### Run the Local Application
 
-With dependencies installed, model artifacts generated and Gemini configured, open two terminals in the project root.
+With dependencies installed, model artifacts available and Gemini configured, open two terminals in the project root.
 
 Backend:
 
@@ -631,7 +689,32 @@ uv run streamlit run src/logsage_ai/ui/app.py
 uv run pytest tests/ -v
 ```
 
-The current local test setup requires the generated model artifacts and environment configuration. A clean-environment CI setup is planned.
+The tests use the included model artifacts and mock external AI calls where appropriate. GitHub Actions also runs the automated suite inside Docker.
+
+### Run with Docker Compose
+
+Install Docker and Docker Compose, clone the repository and configure `.env` as described above. From the project root:
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+Open http://localhost:8501 and upload a public OpenStack `.log` file. To stop the application:
+
+```bash
+docker compose down
+```
+
+### Access the AWS Demo Privately
+
+With the EC2 instance running, its containers started and SSH access restricted to your IP, create a tunnel from your local terminal:
+
+```bash
+ssh -i /path/to/key.pem -L 8501:127.0.0.1:8501 ubuntu@EC2_PUBLIC_IP
+```
+
+Keep the tunnel open and visit http://localhost:8501. Replace the placeholders with your own key path and current instance address. Do not share private keys or API credentials. Stop the instance when not needed to conserve AWS credits; storage and other resources may still consume credits.
 
 ## Development Roadmap
 
@@ -691,19 +774,21 @@ The current local test setup requires the generated model artifacts and environm
 - [x] Training-inference consistency correction
 - [x] Manual investigation support and API tests
 - [x] Basic redaction and API error handling
-- [ ] Document final full-suite output and specific unflagged UI verification
+- [x] Successful automated CI regression run
+- [ ] Record exact final test count and specific unflagged UI verification (optional further validation)
 
 ### Phase 6 - Docker Containerization
 
-- [ ] Containerize and test the application
+- [x] Containerize and test the application
 
 ### Phase 7 - GitHub Actions
 
-- [ ] Automated CI/CD workflow
+- [x] Automated CI/CD workflow
 
 ### Phase 8 - AWS Deployment
 
-- [ ] Cloud deployment and deployment verification
+- [x] Cloud deployment and service health verification
+- [x] Deployed AI investigation examples
 
 ## Current Limitations
 
@@ -722,7 +807,9 @@ The current local test setup requires the generated model artifacts and environm
 - Qualitative investigation evaluation covers a small number of examples; broader evaluation is pending.
 - ML screening can miss explicit operational failures; manual review remains necessary.
 - Authentication, upload limits and production-grade privacy controls are not implemented.
-- Docker, CI/CD and cloud deployment remain pending.
+- Cloud verification covers service health and selected investigation examples, not load testing or comprehensive failure scenarios.
+- Automated rollback and production monitoring are not documented.
+- AWS hosting and Gemini usage depend on available credits, quotas and provider availability.
 - The current workflow is on-demand, not live monitoring or autonomous remediation.
 
 The current model is intended for preliminary log screening and should not be treated as a production-ready incident detection system.
@@ -751,4 +838,4 @@ https://github.com/logpai/loghub
 
 ---
 
-**This project is actively under development. The local ML and AI application is implemented, with automated testing and qualitative evaluation conducted. Docker containerization is the next milestone.**
+**Completed cloud-deployed portfolio prototype: ML screening, evidence-based AI investigation, containerized application, automated testing and AWS CI/CD.**
